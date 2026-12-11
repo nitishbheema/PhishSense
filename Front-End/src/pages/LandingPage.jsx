@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Shield, Brain, Link2, ChevronRight, Activity, Lock, Globe,
   QrCode, ScanLine, LogIn, User as UserIcon, CheckCircle2,
   AlertTriangle, ArrowRight, ShieldCheck, Zap, HelpCircle,
-  Smartphone, MessageSquare, AlertCircle, Sparkles
+  Smartphone, MessageSquare
 } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { getDashboardStats } from '../utils/api'
 
 export default function LandingPage() {

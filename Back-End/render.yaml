@@ -20,7 +20,7 @@ services:
       - key: AI_SERVICE_URL
         value: https://phishsense-vk52.onrender.com
       - key: CORS_ORIGINS
-        value: https://your-app.vercel.app
+        value: https://phish-sense-three.vercel.app
       - key: BLOCKCHAIN_DIFFICULTY
         value: "3"
       - key: BLOCKCHAIN_NODE_ID

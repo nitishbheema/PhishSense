@@ -1,16 +1,15 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
-  Shield, AlertTriangle, CheckCircle2, Activity,
-  Link2, TrendingUp, RefreshCw, Clock, Cpu, Database,
-  QrCode, Globe, BarChart2, Info, Search, Filter,
-  Layers, ShieldAlert, Award, ChevronDown, Check, X,
-  ExternalLink
+  AlertTriangle, CheckCircle2, Activity,
+  Link2, TrendingUp, RefreshCw, Cpu, Database,
+  QrCode, Globe, BarChart2,
+  Layers, ShieldAlert
 } from 'lucide-react'
 import {
   getDashboardStats, getRecentSessions, getRecentThreats,
-  getBlockchain, validateChain, getModelInfo,
-  getResearchMetrics, getResearchExperiments, getResearchEvasion,
-  getFilteredHistory, getAttackFamilies, getFeedbackStats
+  getBlockchain, validateChain,
+  getResearchMetrics, getResearchEvasion,
+  getFilteredHistory, getFeedbackStats
 } from '../utils/api'
 
 // ── Default State (Real database-driven counters) ──────────────────
@@ -98,7 +97,6 @@ export default function Dashboard() {
   const [chainInfo, setChainInfo] = useState(null)
   const [chain, setChain] = useState([])
   const [modelMetrics, setModelMetrics] = useState(null)
-  const [experiments, setExperiments] = useState(null)
   const [evasionData, setEvasionData] = useState(null)
   const [feedbackStats, setFeedbackStats] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -111,11 +109,10 @@ export default function Dashboard() {
   const [histSearch, setHistSearch] = useState('')
 
   const loadData = useCallback(async () => {
-    setLoading(true)
-    const [s, sess, thr, ci, ch, mm, exp, eva, fb] = await Promise.all([
+    const [s, sess, thr, ci, ch, mm, eva, fb] = await Promise.all([
       getDashboardStats(), getRecentSessions(), getRecentThreats(),
       validateChain(), getBlockchain(), getResearchMetrics(),
-      getResearchExperiments(), getResearchEvasion(), getFeedbackStats()
+      getResearchEvasion(), getFeedbackStats()
     ])
 
     setStats(s || EMPTY_STATS)
@@ -124,7 +121,6 @@ export default function Dashboard() {
     setChainInfo(ci || { valid: true, chain_length: s?.blockchain_length || 0, mempool_size: 0, latest_hash: '—' })
     setChain((ch || []).slice(-8).reverse())
     setModelMetrics(mm || null)
-    setExperiments(exp || [])
     setEvasionData(eva || [])
     setFeedbackStats(fb || { total_feedback: 0, user_agreement_rate: 0 })
     setLoading(false)
@@ -141,10 +137,41 @@ export default function Dashboard() {
     }
   }, [histFilterInput, histFilterType, histSearch])
 
-  useEffect(() => { loadData() }, [loadData])
   useEffect(() => {
-    if (tab === 'history') loadFilteredHistory()
-  }, [tab, loadFilteredHistory])
+    let active = true
+    Promise.all([
+      getDashboardStats(), getRecentSessions(), getRecentThreats(),
+      validateChain(), getBlockchain(), getResearchMetrics(),
+      getResearchEvasion(), getFeedbackStats()
+    ]).then(([s, sess, thr, ci, ch, mm, eva, fb]) => {
+      if (!active) return
+      setStats(s || EMPTY_STATS)
+      setSessions((sess || []).slice(0, 10))
+      setThreats(thr || [])
+      setChainInfo(ci || { valid: true, chain_length: s?.blockchain_length || 0, mempool_size: 0, latest_hash: '—' })
+      setChain((ch || []).slice(-8).reverse())
+      setModelMetrics(mm || null)
+      setEvasionData(eva || [])
+      setFeedbackStats(fb || { total_feedback: 0, user_agreement_rate: 0 })
+      setLoading(false)
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (tab !== 'history') return
+    let active = true
+    getFilteredHistory({
+      inputType: histFilterInput,
+      threatType: histFilterType,
+      search: histSearch
+    }).then((res) => {
+      if (active && res && res.results) {
+        setHistoryLogs(res.results)
+      }
+    })
+    return () => { active = false }
+  }, [tab, histFilterInput, histFilterType, histSearch])
 
   const s = stats || EMPTY_STATS
 
@@ -169,7 +196,7 @@ export default function Dashboard() {
           </div>
 
           <button
-            onClick={loadData}
+            onClick={() => { setLoading(true); loadData() }}
             disabled={loading}
             className="btn-secondary self-start sm:self-auto px-3.5 py-1.5 text-xs font-medium flex items-center gap-2 cursor-pointer shadow-xs"
           >

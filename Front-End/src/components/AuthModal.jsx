@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useState } from 'react'
+import { useAuth } from '../context/useAuth'
 import { loginWithEmail } from '../utils/api'
 import {
   Shield, Mail, AlertCircle, CheckCircle2, ArrowRight,
@@ -8,22 +8,15 @@ import {
 
 export default function AuthModal() {
   const { isAuthModalOpen, closeAuthModal, loginWithToken } = useAuth()
+  if (!isAuthModalOpen) return null
+  return <AuthModalContent closeAuthModal={closeAuthModal} loginWithToken={loginWithToken} />
+}
 
+function AuthModalContent({ closeAuthModal, loginWithToken }) {
   const [identifier, setIdentifier] = useState('')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [loading, setLoading] = useState(false)
-
-  useEffect(() => {
-    if (isAuthModalOpen) {
-      setIdentifier('')
-      setError('')
-      setInfo('')
-      setLoading(false)
-    }
-  }, [isAuthModalOpen])
-
-  if (!isAuthModalOpen) return null
 
   const handleSignIn = async (e, customIdentifier = null) => {
     if (e) e.preventDefault()

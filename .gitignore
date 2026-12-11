@@ -41,3 +41,5 @@ Thumbs.db
 /Phishguard/
 docx_*.txt
 Multi_Modal_VLN*
+*.phishsense-backup
+phishsense-external-intel-patch/

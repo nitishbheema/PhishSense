@@ -16,7 +16,7 @@ export default function LegitLogin() {
   const { snapshot, stopAndGet } = useBehaviorTracker('legit-login', {
     snapshotInterval: 1000,
     anomalyThreshold: 60,
-    onAnomaly: (snap) => {
+    onAnomaly: () => {
       // Anomaly detected on legit page — flagged for research purposes
     }
   })

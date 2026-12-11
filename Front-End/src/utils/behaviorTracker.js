@@ -4,8 +4,6 @@
 //            typing rhythm, idle time, redirects
 // ─────────────────────────────────────────────
 
-const SESSION_KEY = 'pg_behavior_session'
-
 function createSession() {
   return {
     sessionId: crypto.randomUUID(),

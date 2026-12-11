@@ -1,39 +1,39 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { getMe, getUserProfile, getUserAlerts, logoutUser } from '../utils/api'
+import { AuthContext } from './useAuth'
 
-const AuthContext = createContext(null)
-
-export const useAuth = () => {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider')
+// Verify JWT expiration locally
+function isTokenExpired(jwtToken) {
+  try {
+    if (!jwtToken) return true
+    const parts = jwtToken.split('.')
+    if (parts.length !== 3) return true
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+    if (payload.exp && Date.now() >= payload.exp * 1000) {
+      return true
+    }
+    return false
+  } catch {
+    return true
   }
-  return context
+}
+
+function getInitialToken() {
+  const saved = localStorage.getItem('phishsense_token')
+  if (!saved || isTokenExpired(saved)) {
+    localStorage.removeItem('phishsense_token')
+    return null
+  }
+  return saved
 }
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
-  const [token, setToken] = useState(() => localStorage.getItem('phishsense_token'))
-  const [isLoading, setIsLoading] = useState(true)
+  const [token, setToken] = useState(getInitialToken)
+  const [isLoading, setIsLoading] = useState(() => Boolean(getInitialToken()))
   const [unreadAlertsCount, setUnreadAlertsCount] = useState(0)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
-
-  // Verify JWT expiration locally
-  const isTokenExpired = (jwtToken) => {
-    try {
-      if (!jwtToken) return true
-      const parts = jwtToken.split('.')
-      if (parts.length !== 3) return true
-      const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
-      if (payload.exp && Date.now() >= payload.exp * 1000) {
-        return true
-      }
-      return false
-    } catch {
-      return true
-    }
-  }
 
   const logout = useCallback(async () => {
     try {
@@ -94,14 +94,44 @@ export const AuthProvider = ({ children }) => {
 
   // Initial authentication check
   useEffect(() => {
-    refreshUser()
+    let active = true
+    const currentToken = localStorage.getItem('phishsense_token')
+    if (currentToken && !isTokenExpired(currentToken)) {
+      ;(async () => {
+        try {
+          const profileData = await getUserProfile()
+          if (!active) return
+          if (profileData && profileData.user) {
+            setUser(profileData.user)
+            setUnreadAlertsCount(profileData.unreadAlerts || 0)
+          } else {
+            const me = await getMe()
+            if (!active) return
+            if (me && me.id) {
+              setUser(me)
+              const alertRes = await getUserAlerts()
+              if (active && alertRes) setUnreadAlertsCount(alertRes.unreadCount || 0)
+            } else {
+              logout()
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to load user session:', e)
+        } finally {
+          if (active) setIsLoading(false)
+        }
+      })()
+    }
 
     const handleUnauthorized = () => {
       logout()
     }
     window.addEventListener('phishsense:unauthorized', handleUnauthorized)
-    return () => window.removeEventListener('phishsense:unauthorized', handleUnauthorized)
-  }, [refreshUser, logout])
+    return () => {
+      active = false
+      window.removeEventListener('phishsense:unauthorized', handleUnauthorized)
+    }
+  }, [logout])
 
   // Polling for security alerts every 45s if authenticated
   useEffect(() => {

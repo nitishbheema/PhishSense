@@ -17,13 +17,12 @@ export const isFirebaseConfigured = Boolean(
   firebaseConfig.projectId
 )
 
-let app = null
 let auth = null
 let googleProvider = null
 
 if (isFirebaseConfigured) {
   try {
-    app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
+    const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
     auth = getAuth(app)
     googleProvider = new GoogleAuthProvider()
     googleProvider.setCustomParameters({ prompt: 'select_account' })

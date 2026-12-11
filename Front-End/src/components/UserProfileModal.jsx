@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useState, useEffect } from 'react'
+import { useAuth } from '../context/useAuth'
 import { getUserProfile, getUserScans, getUserAlerts, acknowledgeAlert, acknowledgeAllAlerts } from '../utils/api'
 import {
-  Shield, User as UserIcon, History, Bell, LogOut, CheckCircle2,
-  AlertTriangle, ShieldAlert, Info, ExternalLink, Calendar, Laptop, RefreshCw, X, Check, Copy
+  ShieldCheck, User as UserIcon, History, Bell, LogOut, CheckCircle2,
+  AlertTriangle, ShieldAlert, Info, Calendar, Laptop, RefreshCw, X, Check
 } from 'lucide-react'
 
 export default function UserProfileModal() {

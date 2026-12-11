@@ -1,7 +1,6 @@
-import React from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Shield, LayoutDashboard, ScanLine, LogIn, LogOut, Bell, User as UserIcon, ExternalLink } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
+import { Shield, LayoutDashboard, ScanLine, LogOut, Bell, ExternalLink } from 'lucide-react'
+import { useAuth } from '../context/useAuth'
 
 export default function Navbar() {
   const location = useLocation()

@@ -1,9 +1,9 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import {
-  Shield, ShieldAlert, ShieldCheck, AlertTriangle, AlertCircle,
-  CheckCircle2, XCircle, Globe, Server, Cpu, Database, History,
-  Clock, FileCode, Lock, Key, ChevronDown, ChevronUp, ExternalLink,
-  RefreshCw, Copy, Check, Terminal, Layers, Activity, Eye, Zap, Info, Bug
+  Shield, ShieldAlert, AlertTriangle, AlertCircle,
+  CheckCircle2, XCircle, Globe, Cpu, Database, History,
+  FileCode, Lock, ChevronDown, ChevronUp, ExternalLink,
+  Activity, Info, Bug
 } from 'lucide-react'
 
 const CATEGORY_ICONS = {
@@ -108,16 +108,18 @@ function getStatusCfg(status) {
   return STATUS_CONFIG[key] || STATUS_CONFIG.LOW
 }
 
-export default function WebsiteAuditReport({ auditData, onRescan }) {
+export default function WebsiteAuditReport({ auditData }) {
   const [expandedCats, setExpandedCats] = useState({})
   const [filterMode, setFilterMode] = useState('ALL')
-  const [copiedText, setCopiedText] = useState(false)
 
   if (!auditData) return null
 
   const exec = auditData.executive_summary || {}
   const counts = exec.issue_counts || {}
   const categories = auditData.categories || []
+  const intelCategory = categories.find(c => c.category_id === 'MALWARE_AND_THREAT_INTEL')
+  const urlscanSubmission = intelCategory?.evidence?.urlscan_submission
+  const externalLookupLinks = auditData.external_scanner_links || []
   const postureCfg = getStatusCfg(exec.posture_badge || 'LOW')
 
   const toggleCat = (id) => {
@@ -335,6 +337,116 @@ export default function WebsiteAuditReport({ auditData, onRescan }) {
                   </div>
 
                   {/* Specific Evidence Views depending on Category */}
+                  {/* Category 2: Multi-Feed Threat Intelligence & Provider Status */}
+                  {cat.category_id === 'MALWARE_AND_THREAT_INTEL' && (
+                    <div className="space-y-3">
+                      {/* Active Matches */}
+                      {ev.matches && ev.matches.length > 0 ? (
+                        <div className="space-y-2">
+                          <span className="font-semibold text-rose-800 block">Confirmed Threat Intelligence Matches:</span>
+                          <div className="space-y-2">
+                            {ev.matches.map((m, mi) => (
+                              <div key={mi} className="p-3 rounded-lg bg-rose-50 border border-rose-200 space-y-1">
+                                <div className="flex items-center justify-between flex-wrap gap-2">
+                                  <span className="font-bold font-mono text-rose-900">{m.source}</span>
+                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-200 text-rose-900 font-semibold">
+                                    {m.match_type || 'THREAT_MATCH'}
+                                  </span>
+                                </div>
+                                <div className="text-xs text-rose-800">{m.details || m.threat_type}</div>
+                                {m.timestamp && (
+                                  <div className="text-[10px] text-rose-600 font-mono">Recorded: {m.timestamp}</div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-lg bg-white border border-slate-200 text-slate-600">
+                          No active threat or malware signatures matched in queried databases.
+                        </div>
+                      )}
+
+                      {/* Provider Status Breakdown */}
+                      {ev.sources_checked && ev.sources_checked.length > 0 && (
+                        <div className="space-y-1.5">
+                          <span className="font-semibold text-slate-800 block">Threat Feed & Automated API Status:</span>
+                          <div className="space-y-1">
+                            {ev.sources_checked.map((src, si) => {
+                              const isUnconfigured = src.includes('Unconfigured')
+                              const isUnavailable = src.includes('Unavailable') || src.includes('Failed')
+                              const isAutomatedApi = src.includes('API')
+                              
+                              let badgeText = 'COMMUNITY FEED / CACHE'
+                              let badgeStyle = 'bg-blue-50 text-blue-700 border-blue-200'
+                              if (isUnconfigured) {
+                                badgeText = 'NOT CONFIGURED'
+                                badgeStyle = 'bg-slate-100 text-slate-600 border-slate-200'
+                              } else if (isUnavailable) {
+                                badgeText = 'SCAN FAILED'
+                                badgeStyle = 'bg-amber-50 text-amber-700 border-amber-200'
+                              } else if (isAutomatedApi) {
+                                badgeText = 'AUTOMATED API CHECK'
+                                badgeStyle = 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              }
+
+                              return (
+                                <div key={si} className="p-2 rounded bg-white border border-slate-200 flex items-center justify-between gap-2">
+                                  <span className="text-slate-700 font-mono text-[11px] truncate">{src}</span>
+                                  <span className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border shrink-0 ${badgeStyle}`}>
+                                    {badgeText}
+                                  </span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* urlscan.io Status in Evidence */}
+                      {ev.urlscan_submission && (
+                        <div className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-slate-900">urlscan.io Private Browser Scan</span>
+                            <span className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
+                              ev.urlscan_submission.status === 'SUBMITTED' || ev.urlscan_submission.status === 'COMPLETED'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : ev.urlscan_submission.status === 'NOT_CONFIGURED'
+                                ? 'bg-slate-100 text-slate-600 border-slate-200'
+                                : ev.urlscan_submission.status === 'NOT_REQUESTED'
+                                ? 'bg-slate-50 text-slate-500 border-slate-200'
+                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                            }`}>
+                              {ev.urlscan_submission.status === 'SUBMITTED' ? 'AUTOMATED API CHECK'
+                                : ev.urlscan_submission.status === 'NOT_CONFIGURED' ? 'NOT CONFIGURED'
+                                : ev.urlscan_submission.status === 'NOT_REQUESTED' ? 'NOT REQUESTED'
+                                : 'SCAN FAILED'}
+                            </span>
+                          </div>
+                          <p className="text-slate-600 text-[11px]">{ev.urlscan_submission.details}</p>
+                          {ev.urlscan_submission.result_url && (
+                            <a
+                              href={ev.urlscan_submission.result_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 underline"
+                            >
+                              View private urlscan.io scan <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Licensing & Coverage Notices */}
+                      {(ev.coverage_disclaimer || ev.licensing_notice) && (
+                        <div className="p-2.5 rounded-lg bg-slate-100/70 border border-slate-200 text-[11px] text-slate-600 space-y-1">
+                          {ev.coverage_disclaimer && <div><strong>Coverage Scope:</strong> {ev.coverage_disclaimer}</div>}
+                          {ev.licensing_notice && <div><strong>Terms & Fair Use:</strong> {ev.licensing_notice}</div>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
 
                   {/* Category 4: Technologies & Outdated Software */}
                   {cat.category_id === 'TECHNOLOGY_LIFECYCLE' && ev.technologies && (
@@ -510,6 +622,47 @@ export default function WebsiteAuditReport({ auditData, onRescan }) {
           )
         })}
       </div>
+
+      {/* ── OPTIONAL THIRD-PARTY SCANNER REFERENCES ── */}
+      <section className="human-card rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">External scanner references</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            These links open independent provider pages. A manual lookup is not a PhishSense scan result and does not change the risk score.
+          </p>
+        </div>
+
+        {urlscanSubmission && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="font-semibold text-slate-900">urlscan.io private scan: {urlscanSubmission.status}</div>
+            <p className="mt-1 text-slate-600">{urlscanSubmission.details}</p>
+            {urlscanSubmission.result_url && (
+              <a href={urlscanSubmission.result_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 font-semibold text-blue-700 underline">
+                Open private urlscan.io report <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        )}
+
+        {externalLookupLinks.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {externalLookupLinks.map(item => (
+              <a key={item.provider} href={item.url} target="_blank" rel="noopener noreferrer" className="flex items-start justify-between gap-2 rounded-lg border border-slate-200 p-3 text-xs hover:border-slate-400 hover:bg-slate-50 transition">
+                <span>
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                    <strong className="block text-slate-900">{item.provider}</strong>
+                    <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                      MANUAL EXTERNAL LOOKUP
+                    </span>
+                  </div>
+                  <span className="block leading-relaxed text-slate-500">{item.note}</span>
+                </span>
+                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+              </a>
+            ))}
+          </div>
+        )}
+      </section>
 
     </div>
   )

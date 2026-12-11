@@ -124,10 +124,11 @@ export async function analyzeWebsite(url) {
 }
 
 // ── Complete 10-Category Website Security & Health Audit ─────────────────────
-export async function auditWebsite(url, isOwnerAuthorized = false) {
+export async function auditWebsite(url, isOwnerAuthorized = false, submitToUrlscan = false) {
   const result = await post('/api/audit/website', {
     url: url.trim(),
-    is_owner_authorized: isOwnerAuthorized
+    is_owner_authorized: isOwnerAuthorized,
+    submit_to_urlscan: submitToUrlscan
   })
   if (result && !result.error) {
     return result

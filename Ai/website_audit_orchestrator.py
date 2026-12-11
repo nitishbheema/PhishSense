@@ -29,6 +29,7 @@ from tech_stack_detector import tech_stack_detector
 from cve_intelligence import cve_intelligence_engine
 from security_headers_evaluator import security_headers_evaluator
 from website_health_inspector import website_health_inspector
+from external_scanners import urlscan_scanner, build_manual_provider_links
 
 log = logging.getLogger("phishsense-audit-orchestrator")
 
@@ -37,7 +38,8 @@ class WebsiteAuditOrchestrator:
         pass
 
     async def execute_audit(self, url: str, is_owner_authorized: bool = False,
-                            existing_first_seen: Optional[str] = None) -> Dict[str, Any]:
+                            existing_first_seen: Optional[str] = None,
+                            submit_to_urlscan: bool = False) -> Dict[str, Any]:
         """
         Executes a comprehensive, multi-layer website security and health audit.
         Returns 10 independently evaluated assessment categories with full technical evidence.
@@ -65,12 +67,28 @@ class WebsiteAuditOrchestrator:
         domain_task = domain_intelligence_engine.get_domain_intelligence(hostname)
         cert_task = certificate_history_engine.inspect_certificate_and_history(final_url, existing_first_seen)
         health_task = website_health_inspector.inspect_health(final_url, http_status, latency_ms, html_text, redirect_chain)
+        # urlscan.io is an optional third-party browser scan. It is submitted only
+        # after explicit user consent in the frontend and always uses PRIVATE visibility.
+        urlscan_task = urlscan_scanner.submit_scan(url) if submit_to_urlscan else None
 
-        # Execute parallel network tasks with safe exception gathering
-        reputation_res, domain_res, cert_res, health_res = await asyncio.gather(
-            reputation_task, domain_task, cert_task, health_task,
-            return_exceptions=True
-        )
+        network_tasks = [reputation_task, domain_task, cert_task, health_task]
+        if urlscan_task is not None:
+            network_tasks.append(urlscan_task)
+        results = await asyncio.gather(*network_tasks, return_exceptions=True)
+        reputation_res, domain_res, cert_res, health_res = results[:4]
+        urlscan_res = results[4] if len(results) > 4 else None
+        if isinstance(urlscan_res, dict):
+            urlscan_data = urlscan_res
+        elif submit_to_urlscan:
+            urlscan_data = {
+                "provider": "urlscan.io", "status": "ERROR",
+                "details": "urlscan.io submission did not return a usable response."
+            }
+        else:
+            urlscan_data = {
+                "provider": "urlscan.io", "status": "NOT_REQUESTED",
+                "details": "The user did not opt in to an external browser scan."
+            }
 
         # Safe unpack of gathered results
         reputation_data = reputation_res if isinstance(reputation_res, dict) else {
@@ -128,7 +146,8 @@ class WebsiteAuditOrchestrator:
                 "matches": reputation_data.get("matches", []),
                 "last_feed_refresh": reputation_data.get("last_feed_refresh"),
                 "coverage_disclaimer": reputation_data.get("coverage_disclaimer"),
-                "licensing_notice": reputation_data.get("licensing_notice")
+                "licensing_notice": reputation_data.get("licensing_notice"),
+                "urlscan_submission": urlscan_data
             },
             "source": "OpenPhish, URLhaus Community API, Google Web Risk & VirusTotal Passive Intelligence",
             "confidence": "HIGH" if reputation_data.get("is_known_threat") else "MEDIUM",
@@ -383,6 +402,7 @@ class WebsiteAuditOrchestrator:
                 }
             },
             "categories": categories,
+            "external_scanner_links": build_manual_provider_links(hostname),
             "disclaimer": "This report combines multiple independent technical signals. It avoids arbitrary single-score calculations to ensure transparency and explainability."
         }
 

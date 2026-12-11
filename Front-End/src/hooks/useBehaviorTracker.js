@@ -20,6 +20,11 @@ export function useBehaviorTracker(pageLabel = 'page', options = {}) {
 
   const [snapshot, setSnapshot] = useState(null)
   const intervalRef = useRef(null)
+  const onAnomalyRef = useRef(onAnomaly)
+
+  useEffect(() => {
+    onAnomalyRef.current = onAnomaly
+  }, [onAnomaly])
 
   useEffect(() => {
     tracker.start(pageLabel)
@@ -27,8 +32,8 @@ export function useBehaviorTracker(pageLabel = 'page', options = {}) {
     intervalRef.current = setInterval(() => {
       const snap = tracker.getSnapshot()
       setSnapshot(snap)
-      if (onAnomaly && snap && snap.anomalyScore >= anomalyThreshold) {
-        onAnomaly(snap)
+      if (onAnomalyRef.current && snap && snap.anomalyScore >= anomalyThreshold) {
+        onAnomalyRef.current(snap)
       }
     }, snapshotInterval)
 
@@ -36,7 +41,7 @@ export function useBehaviorTracker(pageLabel = 'page', options = {}) {
       clearInterval(intervalRef.current)
       tracker.stop()
     }
-  }, [pageLabel])
+  }, [pageLabel, snapshotInterval, anomalyThreshold])
 
   const stopAndGet = useCallback(() => {
     clearInterval(intervalRef.current)

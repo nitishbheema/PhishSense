@@ -1,5 +1,3 @@
-import React from 'react'
-
 /**
  * LoginGate — Non-blocking open access pass-through component.
  * PhishSense is open source and open to all users without forced login.

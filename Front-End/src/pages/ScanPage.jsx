@@ -1,14 +1,14 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import {
   Shield, ScanLine, QrCode, Globe, AlertTriangle, CheckCircle2,
-  XCircle, Link2, Activity, ChevronRight, Upload, Camera, Loader2,
-  Info, Eye, Lock, Cpu, Database, TrendingUp, ThumbsUp, ThumbsDown,
-  ExternalLink, ArrowLeft, Layers, Check, X, ShieldAlert, CornerDownRight,
-  Fingerprint, Copy, ShieldCheck, RefreshCw, AlertCircle
+  Link2, Upload, Camera, Loader2,
+  Eye, Lock, Database, TrendingUp, ThumbsUp,
+  ExternalLink, ArrowLeft, ShieldAlert, CornerDownRight,
+  Fingerprint, Copy, ShieldCheck, AlertCircle
 } from 'lucide-react'
 import jsQR from 'jsqr'
-import { scanUrl, scanQr, analyzeWebsite, auditWebsite, verifyDomainOwnership, submitFeedback } from '../utils/api'
-import { useAuth } from '../context/AuthContext'
+import { scanUrl, scanQr, auditWebsite, verifyDomainOwnership, submitFeedback } from '../utils/api'
+import { useAuth } from '../context/useAuth'
 import WebsiteAuditReport from '../components/WebsiteAuditReport'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -352,7 +352,7 @@ function QrScanner({ onDecoded }) {
 
 // ── Safe Preview Modal ────────────────────────────────────────────────────────
 function SafePreviewModal({ url, onClose, onProceed }) {
-  let parsedUrl = { protocol: '', host: '', pathname: '', search: '' }
+  let parsedUrl
   try {
     const u = new URL(url.startsWith('http') ? url : `http://${url}`)
     parsedUrl = { protocol: u.protocol, host: u.host, pathname: u.pathname, search: u.search }
@@ -932,6 +932,7 @@ export default function ScanPage() {
   const [auditResult, setAuditResult] = useState(null)
   const [auditLoading, setAuditLoading] = useState(false)
   const [isOwnerAuthorized, setIsOwnerAuthorized] = useState(false)
+  const [submitToUrlscan, setSubmitToUrlscan] = useState(false)
   const [showVerifyModal, setShowVerifyModal] = useState(false)
   const [verifyDomainInput, setVerifyDomainInput] = useState('')
   const [verifyToken] = useState('phishsense-audit-2026')
@@ -995,7 +996,7 @@ export default function ScanPage() {
     setAuditResult(null)
     setResult(null)
     try {
-      const data = await auditWebsite(urlInput.trim(), isOwnerAuthorized)
+      const data = await auditWebsite(urlInput.trim(), isOwnerAuthorized, submitToUrlscan)
       if (data && data.categories && data.categories.length > 0) {
         setAuditResult(data)
       } else if (data && data.error) {
@@ -1206,6 +1207,21 @@ export default function ScanPage() {
                 <span>{auditLoading ? 'Auditing 10 Categories...' : 'Run Security Audit'}</span>
               </button>
             </form>
+
+            <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={submitToUrlscan}
+                onChange={e => setSubmitToUrlscan(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-slate-900"
+              />
+              <span>
+                <strong className="block text-slate-900">Also submit to urlscan.io (private browser scan)</strong>
+                This sends the submitted URL to urlscan.io, a third-party service, for an isolated browser scan.
+                PhishSense requests PRIVATE visibility only and will not fall back to public or unlisted scans.
+                URLs containing credentials or sensitive query parameters are blocked.
+              </span>
+            </label>
 
             {/* Quick-test Presets for Audit */}
             <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
