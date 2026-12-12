@@ -17,6 +17,7 @@ Strict compliance:
 """
 
 import os
+import re
 import time
 import ipaddress
 import logging
@@ -55,17 +56,31 @@ def _normalize_domain(url_or_domain: str) -> str:
     return host
 
 
+_DOMAIN_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
 def _is_public_domain(hostname: str) -> bool:
-    """Reject empty, localhost, .local/.internal, and non-global IP hosts."""
-    if not hostname:
+    """Reject empty, localhost, .local/.internal, malformed hosts, and non-global IP hosts."""
+    if not hostname or len(hostname) > 253:
         return False
-    if hostname in {"localhost", "localhost.localdomain"} or hostname.endswith((".localhost", ".local", ".internal")):
+    if any(ch.isspace() for ch in hostname):
+        return False
+    if hostname in {"localhost", "localhost.localdomain"} or hostname.endswith(
+        (".localhost", ".local", ".internal", ".home.arpa")
+    ):
         return False
     try:
         ip = ipaddress.ip_address(hostname)
         return ip.is_global
     except ValueError:
-        return "." in hostname
+        labels = hostname.split(".")
+        if len(labels) < 2:
+            return False
+        try:
+            ascii_labels = [lbl.encode("idna").decode("ascii").lower() for lbl in labels]
+        except Exception:
+            return False
+        return all(bool(_DOMAIN_LABEL_RE.match(lbl)) for lbl in ascii_labels)
 
 
 def _format_vt_timestamp(value: Any) -> Optional[str]:
@@ -535,6 +550,21 @@ class ThreatReputationEngine:
 
         self._vt_cache[normalized] = (time.monotonic(), dict(report))
         return self._build_vt_match_from_report(report), report
+
+    async def lookup_virustotal_domain(self, domain_or_url: str) -> Dict[str, Any]:
+        """
+        Standalone VirusTotal domain intelligence lookup reusing the existing
+        cache, rate-limit guard, and structured report parser.
+        """
+        normalized = _normalize_domain(domain_or_url)
+        if not _is_public_domain(normalized):
+            return {
+                "status": "INVALID_DOMAIN",
+                "domain": normalized,
+                "details": "Please enter a valid public domain name (e.g., example.com). Localhost and private IP addresses are not allowed.",
+            }
+        _, report = await self._fetch_virustotal_domain_report(normalized)
+        return report
 
     async def _check_virustotal_passive(self, domain: str) -> Optional[Dict[str, Any]]:
         """

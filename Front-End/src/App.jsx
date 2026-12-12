@@ -4,6 +4,7 @@ import LegitLogin from './pages/LegitLogin'
 import PhishingLogin from './pages/PhishingLogin'
 import Dashboard from './pages/Dashboard'
 import ScanPage from './pages/ScanPage'
+import VirusTotalPage from './pages/VirusTotalPage'
 import Navbar from './components/Navbar'
 import { AuthProvider } from './context/AuthContext'
 import AuthModal from './components/AuthModal'
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/phishing-demo" element={<PhishingLogin />} />
           <Route path="/dashboard" element={<><Navbar /><Dashboard /><AuthModal /><UserProfileModal /></>} />
           <Route path="/scan" element={<><Navbar /><ScanPage /><AuthModal /><UserProfileModal /></>} />
+          <Route path="/virustotal" element={<><Navbar /><VirusTotalPage /><AuthModal /><UserProfileModal /></>} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

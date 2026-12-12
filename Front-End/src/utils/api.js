@@ -162,6 +162,36 @@ export async function getDomainAuditHistory(domain) {
   return get(`/api/audit/history/${encodeURIComponent(domain)}`)
 }
 
+// ── Standalone VirusTotal Domain Intelligence ─────────────────────────────────
+export async function scanVirustotalDomain(domain) {
+  try {
+    const r = await fetch(`${BASE}/api/virustotal/domain`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ domain: domain.trim() }),
+    })
+    if (r.status === 401) {
+      window.dispatchEvent(new CustomEvent('phishsense:unauthorized'))
+    }
+    const data = await r.json().catch(() => null)
+    if (!r.ok) {
+      return {
+        status: data?.status || (r.status === 429 ? 'RATE_LIMITED' : r.status === 400 ? 'INVALID_DOMAIN' : 'PROVIDER_ERROR'),
+        domain: data?.domain || domain.trim(),
+        details: data?.details || data?.error || `Server returned HTTP ${r.status}`,
+      }
+    }
+    return data || { status: 'PROVIDER_ERROR', domain: domain.trim(), details: 'Empty response from server.' }
+  } catch (e) {
+    console.warn('[PhishSense API] VirusTotal lookup error:', e.message)
+    return {
+      status: 'NETWORK_ERROR',
+      domain: domain.trim(),
+      details: 'Unable to reach the PhishSense backend server. Please check your connection and try again.',
+    }
+  }
+}
+
 // ── User Feedback Loop (Section 20) ───────────────────────────────────────────
 export async function submitFeedback(payload) {
   return post('/api/feedback', payload)

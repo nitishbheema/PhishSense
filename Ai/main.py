@@ -12,6 +12,7 @@ Complete detection engine overhaul:
 
 import os
 import re
+import hmac
 import json
 import joblib
 import hashlib
@@ -22,7 +23,7 @@ from datetime import datetime
 from typing import Optional, Dict, Any, List
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -34,6 +35,7 @@ from feature_extractor import (
 from redirect_inspector import redirect_inspector
 from trusted_domain_manager import trusted_domain_manager
 from website_audit_orchestrator import website_audit_orchestrator
+from threat_reputation import threat_reputation_engine
 
 from url_extractor import (
     classify_domain_sector, compute_ai_deception_score
@@ -210,6 +212,9 @@ class WebsiteAuditRequest(BaseModel):
     existing_first_seen: Optional[str] = None
     submit_to_urlscan: Optional[bool] = False
     include_virustotal: Optional[bool] = False
+
+class VirusTotalDomainRequest(BaseModel):
+    domain: str
 
 # ── Core Threat Classification Logic ──────────────────────────────────────────
 @app.post("/predict-url", response_model=UrlScanResponse)
@@ -702,6 +707,26 @@ async def audit_website_endpoint(req: WebsiteAuditRequest):
         submit_to_urlscan=req.submit_to_urlscan or False,
         include_virustotal=req.include_virustotal or False
     )
+
+
+@app.post("/virustotal/domain")
+async def virustotal_domain_endpoint(req: VirusTotalDomainRequest, request: Request):
+    expected_token = (os.getenv("AI_INTERNAL_AUTH_TOKEN") or "").strip()
+    is_production = os.getenv("RENDER") is not None
+    if is_production and not expected_token:
+        raise HTTPException(status_code=503, detail="Internal authentication is not configured.")
+    if expected_token:
+        provided_token = (request.headers.get("X-Internal-Auth") or "").strip()
+        if not provided_token or not hmac.compare_digest(provided_token, expected_token):
+            raise HTTPException(status_code=401, detail="Unauthorized internal endpoint access.")
+
+    raw_domain = (req.domain or "").strip()
+    if not raw_domain:
+        raise HTTPException(status_code=400, detail="Domain cannot be empty")
+    report = await threat_reputation_engine.lookup_virustotal_domain(raw_domain)
+    if report.get("status") == "INVALID_DOMAIN":
+        raise HTTPException(status_code=400, detail=report.get("details") or "Invalid domain")
+    return report
 
 
 if __name__ == "__main__":

@@ -37,6 +37,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/scan/**").permitAll()
+                .requestMatchers("/api/virustotal/**").permitAll()
                 .requestMatchers("/api/threats/**").permitAll()
                 .requestMatchers("/api/behavior/**").permitAll()
                 .requestMatchers("/api/blockchain/**").permitAll()

@@ -246,6 +246,50 @@ class VirusTotalIntegrationTests(unittest.TestCase):
             self.assertEqual(r_blocked["virustotal_report"]["status"], "RATE_LIMITED")
             self.assertEqual(calls, 4)
 
+    def test_standalone_lookup_rejects_invalid_and_private_domains(self):
+        engine = self._make_engine()
+        for bad in ["", "localhost", "http://127.0.0.1:8080", "192.168.1.1", "invalid host.com", "singlelabel"]:
+            res = asyncio.run(engine.lookup_virustotal_domain(bad))
+            self.assertEqual(res["status"], "INVALID_DOMAIN", f"Expected INVALID_DOMAIN for {bad!r}")
+
+    def test_fastapi_virustotal_endpoint_enforces_internal_auth(self):
+        from fastapi.testclient import TestClient
+        import main as ai_main
+
+        client = TestClient(ai_main.app)
+        with patch.dict(os.environ, {"AI_INTERNAL_AUTH_TOKEN": "test-internal-secret"}, clear=False):
+            # Missing header -> 401
+            r_missing = client.post("/virustotal/domain", json={"domain": "example.com"})
+            self.assertEqual(r_missing.status_code, 401)
+
+            # Wrong header -> 401
+            r_wrong = client.post(
+                "/virustotal/domain",
+                json={"domain": "example.com"},
+                headers={"X-Internal-Auth": "wrong-secret"},
+            )
+            self.assertEqual(r_wrong.status_code, 401)
+
+            # Valid header -> passes auth and invokes lookup
+            with patch.object(
+                ai_main.threat_reputation_engine,
+                "lookup_virustotal_domain",
+                return_value={"status": "NO_REPORT", "domain": "example.com"},
+            ):
+                r_ok = client.post(
+                    "/virustotal/domain",
+                    json={"domain": "example.com"},
+                    headers={"X-Internal-Auth": "test-internal-secret"},
+                )
+                self.assertEqual(r_ok.status_code, 200)
+                self.assertEqual(r_ok.json()["status"], "NO_REPORT")
+
+        # Production (RENDER set) without AI_INTERNAL_AUTH_TOKEN fails closed with 503
+        with patch.dict(os.environ, {"RENDER": "true"}, clear=False):
+            os.environ.pop("AI_INTERNAL_AUTH_TOKEN", None)
+            r_prod_missing = client.post("/virustotal/domain", json={"domain": "example.com"})
+            self.assertEqual(r_prod_missing.status_code, 503)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,14 +1,17 @@
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Shield, LayoutDashboard, ScanLine, LogOut, Bell, ExternalLink } from 'lucide-react'
+import { Shield, ShieldCheck, LayoutDashboard, ScanLine, LogOut, Bell, ExternalLink, Menu, X } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 
 export default function Navbar() {
   const location = useLocation()
   const { isAuthenticated, user, openAuthModal, openProfileModal, logout, unreadAlertsCount } = useAuth()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const links = [
-    { to: '/scan',      label: 'Threat Scanner', icon: ScanLine },
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/scan',       label: 'Threat Scanner',     icon: ScanLine },
+    { to: '/virustotal', label: 'VirusTotal Scanner', icon: ShieldCheck },
+    { to: '/dashboard',  label: 'Dashboard',          icon: LayoutDashboard },
   ]
 
   return (
@@ -38,8 +41,8 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-1">
+        {/* Desktop Navigation Tabs */}
+        <div className="hidden md:flex items-center gap-1">
           {links.map(({ to, label, icon: Icon }) => {
             const isActive = location.pathname === to
             return (
@@ -60,7 +63,7 @@ export default function Navbar() {
 
           <Link
             to="/phishing-demo"
-            className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 ml-2"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 ml-2"
           >
             <span>Phishing Demo</span>
             <ExternalLink className="w-3 h-3 text-slate-400" />
@@ -124,9 +127,51 @@ export default function Navbar() {
               Sign In
             </button>
           )}
+
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(prev => !prev)}
+            aria-label="Toggle navigation menu"
+            className="md:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200"
+          >
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
         </div>
 
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
+          {links.map(({ to, label, icon: Icon }) => {
+            const isActive = location.pathname === to
+            return (
+              <Link
+                key={to}
+                to={to}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium ${
+                  isActive
+                    ? 'bg-slate-100 text-slate-900 font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Icon className="w-4 h-4 text-slate-500" />
+                <span>{label}</span>
+              </Link>
+            )
+          })}
+          <Link
+            to="/phishing-demo"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+          >
+            <span>Phishing Demo</span>
+            <ExternalLink className="w-3 h-3 text-slate-400" />
+          </Link>
+        </div>
+      )}
     </nav>
   )
 }
