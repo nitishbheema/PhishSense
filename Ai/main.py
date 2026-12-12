@@ -209,6 +209,7 @@ class WebsiteAuditRequest(BaseModel):
     is_owner_authorized: Optional[bool] = False
     existing_first_seen: Optional[str] = None
     submit_to_urlscan: Optional[bool] = False
+    include_virustotal: Optional[bool] = False
 
 # ── Core Threat Classification Logic ──────────────────────────────────────────
 @app.post("/predict-url", response_model=UrlScanResponse)
@@ -698,7 +699,8 @@ async def audit_website_endpoint(req: WebsiteAuditRequest):
         url=raw_url,
         is_owner_authorized=req.is_owner_authorized or False,
         existing_first_seen=req.existing_first_seen,
-        submit_to_urlscan=req.submit_to_urlscan or False
+        submit_to_urlscan=req.submit_to_urlscan or False,
+        include_virustotal=req.include_virustotal or False
     )
 
 

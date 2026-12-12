@@ -51,8 +51,9 @@ public class WebsiteAuditController {
             return ResponseEntity.badRequest().body(Map.of("error", "URL is required for website audit."));
         }
         String url = rawUrl.trim();
-        Boolean isOwnerAuthorized = (Boolean) req.getOrDefault("is_owner_authorized", false);
-        Boolean submitToUrlscan = (Boolean) req.getOrDefault("submit_to_urlscan", false);
+        Boolean isOwnerAuthorized = Boolean.TRUE.equals(req.get("is_owner_authorized"));
+        Boolean submitToUrlscan = Boolean.TRUE.equals(req.get("submit_to_urlscan"));
+        Boolean includeVirustotal = Boolean.TRUE.equals(req.get("include_virustotal"));
 
         // 1. Sliding Window Rate Limiting (30 scans per 5 minutes per IP)
         String clientIp = getClientIp(httpReq);
@@ -83,6 +84,7 @@ public class WebsiteAuditController {
         auditPayload.put("url", url);
         auditPayload.put("is_owner_authorized", isOwnerAuthorized);
         auditPayload.put("submit_to_urlscan", submitToUrlscan);
+        auditPayload.put("include_virustotal", includeVirustotal);
         if (existingFirstSeen != null) {
             auditPayload.put("existing_first_seen", existingFirstSeen);
         }

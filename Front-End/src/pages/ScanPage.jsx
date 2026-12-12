@@ -933,6 +933,7 @@ export default function ScanPage() {
   const [auditLoading, setAuditLoading] = useState(false)
   const [isOwnerAuthorized, setIsOwnerAuthorized] = useState(false)
   const [submitToUrlscan, setSubmitToUrlscan] = useState(false)
+  const [includeVirustotal, setIncludeVirustotal] = useState(false)
   const [showVerifyModal, setShowVerifyModal] = useState(false)
   const [verifyDomainInput, setVerifyDomainInput] = useState('')
   const [verifyToken] = useState('phishsense-audit-2026')
@@ -996,7 +997,7 @@ export default function ScanPage() {
     setAuditResult(null)
     setResult(null)
     try {
-      const data = await auditWebsite(urlInput.trim(), isOwnerAuthorized, submitToUrlscan)
+      const data = await auditWebsite(urlInput.trim(), isOwnerAuthorized, submitToUrlscan, includeVirustotal)
       if (data && data.categories && data.categories.length > 0) {
         setAuditResult(data)
       } else if (data && data.error) {
@@ -1208,7 +1209,22 @@ export default function ScanPage() {
               </button>
             </form>
 
-            <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
+            <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeVirustotal}
+                onChange={e => setIncludeVirustotal(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-slate-900"
+              />
+              <span>
+                <strong className="block text-slate-900">Include VirusTotal domain intelligence (vendor reputation)</strong>
+                This sends the normalized domain name to VirusTotal to retrieve its latest domain report and security-vendor verdicts.
+                Queried indicators may become visible in VirusTotal&apos;s community dataset.
+                Query parameters, credentials, and tokens are never sent.
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={submitToUrlscan}

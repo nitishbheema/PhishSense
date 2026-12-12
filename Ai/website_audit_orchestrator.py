@@ -39,7 +39,8 @@ class WebsiteAuditOrchestrator:
 
     async def execute_audit(self, url: str, is_owner_authorized: bool = False,
                             existing_first_seen: Optional[str] = None,
-                            submit_to_urlscan: bool = False) -> Dict[str, Any]:
+                            submit_to_urlscan: bool = False,
+                            include_virustotal: bool = False) -> Dict[str, Any]:
         """
         Executes a comprehensive, multi-layer website security and health audit.
         Returns 10 independently evaluated assessment categories with full technical evidence.
@@ -63,7 +64,9 @@ class WebsiteAuditOrchestrator:
         latency_ms = inspection.get("response_time_ms", (time.time() - start_time) * 1000)
 
         # ── 2. Run Independent Evaluations Concurrently ───────────────────────
-        reputation_task = threat_reputation_engine.evaluate_reputation(final_url)
+        reputation_task = threat_reputation_engine.evaluate_reputation(
+            final_url, include_virustotal=include_virustotal
+        )
         domain_task = domain_intelligence_engine.get_domain_intelligence(hostname)
         cert_task = certificate_history_engine.inspect_certificate_and_history(final_url, existing_first_seen)
         health_task = website_health_inspector.inspect_health(final_url, http_status, latency_ms, html_text, redirect_chain)
@@ -147,6 +150,7 @@ class WebsiteAuditOrchestrator:
                 "last_feed_refresh": reputation_data.get("last_feed_refresh"),
                 "coverage_disclaimer": reputation_data.get("coverage_disclaimer"),
                 "licensing_notice": reputation_data.get("licensing_notice"),
+                "virustotal_report": reputation_data.get("virustotal_report"),
                 "urlscan_submission": urlscan_data
             },
             "source": "OpenPhish, URLhaus Community API, Google Web Risk & VirusTotal Passive Intelligence",

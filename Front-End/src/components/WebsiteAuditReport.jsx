@@ -3,7 +3,7 @@ import {
   Shield, ShieldAlert, AlertTriangle, AlertCircle,
   CheckCircle2, XCircle, Globe, Cpu, Database, History,
   FileCode, Lock, ChevronDown, ChevronUp, ExternalLink,
-  Activity, Info, Bug
+  Activity, Info, Bug, Search
 } from 'lucide-react'
 
 const CATEGORY_ICONS = {
@@ -108,9 +108,38 @@ function getStatusCfg(status) {
   return STATUS_CONFIG[key] || STATUS_CONFIG.LOW
 }
 
+const VT_STATUS_BADGE = {
+  SUCCESS: { label: 'AUTOMATED API CHECK', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  NOT_REQUESTED: { label: 'NOT REQUESTED', cls: 'bg-slate-50 text-slate-600 border-slate-200' },
+  NOT_CONFIGURED: { label: 'NOT CONFIGURED', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
+  NO_REPORT: { label: 'NO REPORT', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  RATE_LIMITED: { label: 'RATE LIMITED', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  AUTH_FAILED: { label: 'AUTH FAILED', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
+  FORBIDDEN: { label: 'FORBIDDEN', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
+  TIMEOUT: { label: 'TIMEOUT', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  PROVIDER_ERROR: { label: 'UNAVAILABLE', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+}
+
+const VT_ENGINE_BADGE = {
+  malicious: 'bg-rose-100 text-rose-800 border-rose-200',
+  suspicious: 'bg-amber-100 text-amber-800 border-amber-200',
+  harmless: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  undetected: 'bg-slate-100 text-slate-600 border-slate-200',
+  timeout: 'bg-slate-100 text-slate-500 border-slate-200',
+}
+
+function formatUtcTimestamp(iso) {
+  if (!iso) return 'Unavailable'
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return String(iso)
+  return dt.toUTCString()
+}
+
 export default function WebsiteAuditReport({ auditData }) {
   const [expandedCats, setExpandedCats] = useState({})
   const [filterMode, setFilterMode] = useState('ALL')
+  const [vtSearch, setVtSearch] = useState('')
+  const [vtFilter, setVtFilter] = useState('ALL')
 
   if (!auditData) return null
 
@@ -373,13 +402,17 @@ export default function WebsiteAuditReport({ auditData }) {
                           <span className="font-semibold text-slate-800 block">Threat Feed & Automated API Status:</span>
                           <div className="space-y-1">
                             {ev.sources_checked.map((src, si) => {
+                              const isNotRequested = src.includes('Not requested')
                               const isUnconfigured = src.includes('Unconfigured')
                               const isUnavailable = src.includes('Unavailable') || src.includes('Failed')
                               const isAutomatedApi = src.includes('API')
-                              
+
                               let badgeText = 'COMMUNITY FEED / CACHE'
                               let badgeStyle = 'bg-blue-50 text-blue-700 border-blue-200'
-                              if (isUnconfigured) {
+                              if (isNotRequested) {
+                                badgeText = 'NOT REQUESTED'
+                                badgeStyle = 'bg-slate-50 text-slate-600 border-slate-200'
+                              } else if (isUnconfigured) {
                                 badgeText = 'NOT CONFIGURED'
                                 badgeStyle = 'bg-slate-100 text-slate-600 border-slate-200'
                               } else if (isUnavailable) {
@@ -402,6 +435,196 @@ export default function WebsiteAuditReport({ auditData }) {
                           </div>
                         </div>
                       )}
+
+                      {/* VirusTotal Domain Intelligence Report */}
+                      {ev.virustotal_report && (() => {
+                        const vt = ev.virustotal_report
+                        const statusMeta = VT_STATUS_BADGE[vt.status] || VT_STATUS_BADGE.PROVIDER_ERROR
+                        const engines = Array.isArray(vt.engine_results) ? vt.engine_results : []
+                        const query = vtSearch.trim().toLowerCase()
+                        const filteredEngines = engines.filter(eng => {
+                          const catMatch = vtFilter === 'ALL' || (eng.category || '').toLowerCase() === vtFilter
+                          if (!catMatch) return false
+                          if (!query) return true
+                          return (
+                            (eng.engine_name || '').toLowerCase().includes(query) ||
+                            (eng.result || '').toLowerCase().includes(query)
+                          )
+                        })
+
+                        return (
+                          <div className="p-3.5 rounded-lg bg-white border border-slate-200 space-y-3">
+                            <div className="flex items-center justify-between flex-wrap gap-2">
+                              <div>
+                                <span className="font-semibold text-slate-900 block">
+                                  VirusTotal Domain Intelligence {vt.domain ? `(${vt.domain})` : ''}
+                                </span>
+                                <span className="text-[11px] text-slate-500">
+                                  {vt.cached ? 'Cached within 15m window • ' : ''}
+                                  Latest domain report via VirusTotal API v3
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded border ${statusMeta.cls}`}>
+                                  {statusMeta.label}
+                                </span>
+                                {vt.gui_url && (
+                                  <a
+                                    href={vt.gui_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 underline"
+                                  >
+                                    VirusTotal Report <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+
+                            {vt.status !== 'SUCCESS' ? (
+                              <div className="p-2.5 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-700">
+                                {vt.details || 'VirusTotal domain intelligence is unavailable for this scan.'}
+                              </div>
+                            ) : (
+                              <>
+                                {/* Detection Counts Grid */}
+                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                                  <div className="p-2 rounded border border-rose-200 bg-rose-50/70">
+                                    <div className="text-[10px] uppercase tracking-wider text-rose-700 font-semibold">Malicious</div>
+                                    <div className="text-base font-bold text-rose-900 font-mono">{vt.malicious ?? 0}</div>
+                                  </div>
+                                  <div className="p-2 rounded border border-amber-200 bg-amber-50/70">
+                                    <div className="text-[10px] uppercase tracking-wider text-amber-700 font-semibold">Suspicious</div>
+                                    <div className="text-base font-bold text-amber-900 font-mono">{vt.suspicious ?? 0}</div>
+                                  </div>
+                                  <div className="p-2 rounded border border-emerald-200 bg-emerald-50/70">
+                                    <div className="text-[10px] uppercase tracking-wider text-emerald-700 font-semibold">Harmless</div>
+                                    <div className="text-base font-bold text-emerald-900 font-mono">{vt.harmless ?? 0}</div>
+                                  </div>
+                                  <div className="p-2 rounded border border-slate-200 bg-slate-50">
+                                    <div className="text-[10px] uppercase tracking-wider text-slate-600 font-semibold">Undetected</div>
+                                    <div className="text-base font-bold text-slate-800 font-mono">{vt.undetected ?? 0}</div>
+                                  </div>
+                                  <div className="p-2 rounded border border-slate-200 bg-slate-50">
+                                    <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Timeout</div>
+                                    <div className="text-base font-bold text-slate-700 font-mono">{vt.timeout ?? 0}</div>
+                                  </div>
+                                </div>
+
+                                {/* Metadata Row */}
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 bg-slate-50 px-3 py-2 rounded border border-slate-200">
+                                  <span>
+                                    <strong className="text-slate-800">Latest Analysis (UTC):</strong>{' '}
+                                    <span className="font-mono">{formatUtcTimestamp(vt.last_analysis_date)}</span>
+                                  </span>
+                                  <span>
+                                    <strong className="text-slate-800">Total Engines:</strong>{' '}
+                                    <span className="font-mono">{vt.total_engines ?? engines.length}</span>
+                                  </span>
+                                  {vt.reputation !== null && vt.reputation !== undefined && (
+                                    <span>
+                                      <strong className="text-slate-800">Community Reputation:</strong>{' '}
+                                      <span className="font-mono">{vt.reputation}</span>
+                                    </span>
+                                  )}
+                                  {vt.total_votes && (
+                                    <span>
+                                      <strong className="text-slate-800">Community Votes:</strong>{' '}
+                                      <span className="font-mono">
+                                        {vt.total_votes.harmless ?? 0} harmless / {vt.total_votes.malicious ?? 0} malicious
+                                      </span>
+                                    </span>
+                                  )}
+                                </div>
+
+                                {(vt.malicious ?? 0) === 0 && (
+                                  <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded px-3 py-2">
+                                    <strong>Note:</strong> Zero malicious detections do not guarantee a domain is safe. &ldquo;Harmless&rdquo; indicates engines explicitly classified the domain as benign, whereas &ldquo;Undetected&rdquo; means an engine had no classification.
+                                  </div>
+                                )}
+
+                                {/* Search & Filter Controls for Vendor Results */}
+                                {engines.length > 0 && (
+                                  <div className="space-y-2">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                      <div className="relative flex-1 max-w-xs">
+                                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                        <input
+                                          type="text"
+                                          value={vtSearch}
+                                          onChange={e => setVtSearch(e.target.value)}
+                                          placeholder="Search security vendor or result..."
+                                          className="w-full pl-8 pr-2.5 py-1.5 text-[11px] rounded border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-slate-400"
+                                        />
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        {['ALL', 'malicious', 'suspicious', 'harmless', 'undetected', 'timeout'].map(catKey => (
+                                          <button
+                                            key={catKey}
+                                            type="button"
+                                            onClick={() => setVtFilter(catKey)}
+                                            className={`px-2 py-1 rounded text-[10px] font-mono border cursor-pointer transition ${
+                                              vtFilter === catKey
+                                                ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                            }`}
+                                          >
+                                            {catKey === 'ALL' ? `All (${engines.length})` : catKey}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+
+                                    <div className="max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
+                                      <table className="w-full text-left text-[11px]">
+                                        <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
+                                          <tr>
+                                            <th className="px-3 py-2 font-semibold">Security Vendor</th>
+                                            <th className="px-3 py-2 font-semibold">Verdict</th>
+                                            <th className="px-3 py-2 font-semibold">Raw Result</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                          {filteredEngines.length === 0 ? (
+                                            <tr>
+                                              <td colSpan={3} className="px-3 py-4 text-center text-slate-400">
+                                                No vendor results match the current filter.
+                                              </td>
+                                            </tr>
+                                          ) : (
+                                            filteredEngines.map((eng, ei) => {
+                                              const catKey = (eng.category || 'undetected').toLowerCase()
+                                              const badgeCls = VT_ENGINE_BADGE[catKey] || VT_ENGINE_BADGE.undetected
+                                              return (
+                                                <tr key={`${eng.engine_name}-${ei}`} className="hover:bg-slate-50/70">
+                                                  <td className="px-3 py-1.5 font-medium text-slate-900">
+                                                    {eng.engine_name}
+                                                    {eng.engine_version && (
+                                                      <span className="ml-1.5 text-[10px] text-slate-400 font-mono">v{eng.engine_version}</span>
+                                                    )}
+                                                  </td>
+                                                  <td className="px-3 py-1.5">
+                                                    <span className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border uppercase ${badgeCls}`}>
+                                                      {catKey}
+                                                    </span>
+                                                  </td>
+                                                  <td className="px-3 py-1.5 font-mono text-slate-600">
+                                                    {eng.result || '—'}
+                                                  </td>
+                                                </tr>
+                                              )
+                                            })
+                                          )}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )
+                      })()}
 
                       {/* urlscan.io Status in Evidence */}
                       {ev.urlscan_submission && (

@@ -310,7 +310,9 @@ class TestWebsiteIntelligence(unittest.TestCase):
 
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
-            res = loop.run_until_complete(threat_reputation_engine.evaluate_reputation("https://unknown-domain-test.org"))
+            res = loop.run_until_complete(
+                threat_reputation_engine.evaluate_reputation("https://unknown-domain-test.org", include_virustotal=True)
+            )
             loop.close()
 
             self.assertIn("coverage_disclaimer", res)
